@@ -1,0 +1,122 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: users
+    // Document ID: {userId}
+    // Fields: uid, email, displayName, photoURL, class, examType, preferences, createdAt
+    
+    // Collection: study_topics
+    // Document ID: {topicId}
+    // Fields: id, userId, topic, explanation, summary, notes, keyPoints, examples, createdAt
+    
+    // Collection: quizzes
+    // Document ID: {quizId}
+    // Fields: id, userId, topicId, topic, questions, createdAt
+    
+    // Collection: flashcard_sets
+    // Document ID: {setId}
+    // Fields: id, userId, topicId, topic, cards, createdAt
+    
+    // Collection: mind_maps
+    // Document ID: {mapId}
+    // Fields: id, userId, topicId, topic, structure, createdAt
+    
+    // Collection: user_progress
+    // Document ID: {userId}/topics/{topicId}
+    // Fields: userId, topic, quizScores, averageScore, lastAttempt
+    
+    // Collection: bookmarks
+    // Document ID: {bookmarkId}
+    // Fields: userId, type, itemId, title, createdAt
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function isUserDocOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid is string && data.email is string;
+    }
+
+    function isValidStudyTopic(data) {
+      return data.keys().hasAll(['userId', 'topic']) &&
+             data.userId == request.auth.uid &&
+             data.topic is string && data.topic.size() < 200;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+    }
+
+    match /study_topics/{topicId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidStudyTopic(request.resource.data);
+      allow update: if isDocOwner() && isValidStudyTopic(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /quizzes/{quizId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isDocOwner() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isDocOwner();
+    }
+
+    match /flashcard_sets/{setId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isDocOwner() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isDocOwner();
+    }
+
+    match /mind_maps/{mapId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isDocOwner() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isDocOwner();
+    }
+
+    match /user_progress/{userId}/topics/{topicId} {
+      allow read: if isOwner(userId);
+      allow write: if isOwner(userId);
+    }
+
+    match /bookmarks/{bookmarkId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isDocOwner() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isDocOwner();
+    }
+
+    match /study_plans/{planId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isDocOwner() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isDocOwner();
+    }
+  }
+}
